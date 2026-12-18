@@ -1,0 +1,387 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -59,7 +59,12 @@
+ 
+ /* enums */
+ enum { CurNormal, CurResize, CurMove, CurLast }; /* cursor */
+-enum { SchemeNorm, SchemeSel }; /* color schemes */
++enum { SchemeNorm, SchemeSel,
++       CBg0, CBg1, CBg2, CBg3, CHi, CLo, CFg, CDim, CDim2,
++       CPink, CGreen, CYellow, CBlue, CMag, CCyan, CWhite,
++       BtnNorm, BtnOcc, BtnSel, BtnUrg, TitleFg, TitleDim,
++       ChipYellow, ChipPink, ChipCyan, ChipGreen, ChipMag,
++       SchemeLast }; /* color schemes */
+ enum { NetSupported, NetWMName, NetWMState, NetWMCheck,
+        NetWMFullscreen, NetActiveWindow, NetWMWindowType,
+        NetWMWindowTypeDialog, NetClientList, NetLast }; /* EWMH atoms */
+@@ -165,6 +170,11 @@
+ static void detachstack(Client *c);
+ static Monitor *dirtomon(int dir);
+ static Monitor *numtomon(int num);
++static void paint(int x, int y, int w, int h, int ci);
++static unsigned int status_seg_w(const char *s, unsigned int n);
++static unsigned int statuswidth(const char *s);
++static int status_scheme(int code);
++static void drawstatus(Monitor *m, int rightx);
+ static void drawbar(Monitor *m);
+ static void drawbars(void);
+ static void enternotify(XEvent *e);
+@@ -461,16 +471,20 @@
+ 		focus(NULL);
+ 	}
+ 	if (ev->window == selmon->barwin) {
+-		i = x = 0;
+-		do
++		i = 0;
++		x = 2;
++		while (i < LENGTH(tags)) {
+ 			x += TEXTW(tags[i]);
+-		while (ev->x >= x && ++i < LENGTH(tags));
++			if (ev->x < x)
++				break;
++			i++;
++		}
+ 		if (i < LENGTH(tags)) {
+ 			click = ClkTagBar;
+ 			arg.ui = 1 << i;
+ 		} else if (ev->x < x + TEXTW(selmon->ltsymbol))
+ 			click = ClkLtSymbol;
+-		else if (ev->x > selmon->ww - (int)TEXTW(stext))
++		else if (ev->x > selmon->ww - (int)statuswidth(stext) - 8)
+ 			click = ClkStatusText;
+ 		else
+ 			click = ClkWinTitle;
+@@ -751,23 +765,140 @@
+ 	return m;
+ }
+ 
++/* fill a rect with the fg ink of the given scheme */
++static void
++paint(int x, int y, int w, int h, int ci)
++{
++	if (w <= 0 || h <= 0)
++		return;
++	drw_setscheme(drw, scheme[ci]);
++	drw_rect(drw, x, y, (unsigned)w, (unsigned)h, 1, 0);
++}
++
++/* widths of a status segment's text, without markup bytes */
++static unsigned int
++status_seg_w(const char *s, unsigned int n)
++{
++	char buf[512];
++	if (n >= sizeof buf)
++		n = sizeof buf - 1;
++	memcpy(buf, s, n);
++	buf[n] = '\0';
++	return drw_fontset_getwidth(drw, buf);
++}
++
++/*
++ * Status markup: "\x01<code><text>". A segment without a marker is drawn dim.
++ * Codes: y yellow, c cyan, g green, p pink, m magenta, b blue, w white,
++ * d dim, a/A/C/G/M = inverted chips (yellow/pink/cyan/green/magenta).
++ */
++static unsigned int
++statuswidth(const char *s)
++{
++	unsigned int w = 0, n;
++	const char *e;
++
++	if (!s)
++		return 0;
++	while (*s) {
++		if (*s == '\x01') {
++			s++;
++			if (!*s)
++				break;
++			s++;
++		}
++		e = s;
++		while (*e && *e != '\x01')
++			e++;
++		n = (unsigned int)(e - s);
++		w += status_seg_w(s, n);
++		s = e;
++	}
++	return w;
++}
++
++static int
++status_scheme(int code)
++{
++	switch (code) {
++	case 'y': return CYellow;
++	case 'c': return CCyan;
++	case 'g': return CGreen;
++	case 'p': return CPink;
++	case 'm': return CMag;
++	case 'b': return CBlue;
++	case 'w': return CWhite;
++	case 'd': return CDim2;
++	case 'a': return ChipYellow;
++	case 'A': return ChipPink;
++	case 'C': return ChipCyan;
++	case 'G': return ChipGreen;
++	case 'M': return ChipMag;
++	default:  return CDim;
++	}
++}
++
++static void
++drawstatus(Monitor *m, int rightx)
++{
++	const char *s = stext, *e;
++	unsigned int n, w;
++	int x, code, sc;
++	char buf[512];
++
++	(void)m;
++	if (!s || !*s)
++		return;
++	x = rightx - (int)statuswidth(s);
++	while (*s) {
++		code = 'd';
++		if (*s == '\x01') {
++			s++;
++			code = (unsigned char)*s;
++			if (!code)
++				break;
++			s++;
++		}
++		e = s;
++		while (*e && *e != '\x01')
++			e++;
++		n = (unsigned int)(e - s);
++		if (n) {
++			if (n >= sizeof buf)
++				n = sizeof buf - 1;
++			memcpy(buf, s, n);
++			buf[n] = '\0';
++			w = drw_fontset_getwidth(drw, buf);
++			sc = status_scheme(code);
++			drw_setscheme(drw, scheme[sc]);
++			/* chip schemes already have bg = ink, so invert=0 paints the
++			 * chip background and draws the dark label on top */
++			drw_text(drw, x, 1, w, bh - 2, 0, buf, 0);
++			x += (int)w;
++		}
++		s = e;
++	}
++}
++
+ void
+ drawbar(Monitor *m)
+ {
+-	int x, w, tw = 0;
+-	int boxs = drw->fonts->h / 9;
+-	int boxw = drw->fonts->h / 6 + 2;
++	int x, w, sw = 0, tw, lpad;
+ 	unsigned int i, occ = 0, urg = 0;
+ 	Client *c;
+ 
+ 	if (!m->showbar)
+ 		return;
+ 
+-	/* draw status first so it can be overdrawn by tags later */
+-	if (m == selmon) { /* status is only drawn on selected monitor */
+-		drw_setscheme(drw, scheme[SchemeNorm]);
+-		tw = TEXTW(stext) - lrpad + 2; /* 2px right padding */
+-		drw_text(drw, m->ww - tw, 0, tw, bh, 0, stext, 0);
++	/* bar face + Motif bevel */
++	paint(0, 0, m->ww, bh, CBg2);
++	paint(0, 0, m->ww, 1, CHi);
++	paint(0, bh - 1, m->ww, 1, CLo);
++
++	/* right side: colored status segments */
++	if (*stext) {
++		sw = (int)statuswidth(stext) + 8;
++		drawstatus(m, m->ww - 4);
+ 	}
+ 
+ 	for (c = m->clients; c; c = c->next) {
+@@ -775,30 +906,62 @@
+ 		if (c->isurgent)
+ 			urg |= c->tags;
+ 	}
+-	x = 0;
++
++	/* tag buttons */
++	x = 2;
+ 	for (i = 0; i < LENGTH(tags); i++) {
++		int sel = m->tagset[m->seltags] & 1 << i;
++		int isurg = urg & 1 << i;
++		int isocc = occ & 1 << i;
++		int sc = sel ? BtnSel : (isurg ? BtnUrg : (isocc ? BtnOcc : BtnNorm));
+ 		w = TEXTW(tags[i]);
+-		drw_setscheme(drw, scheme[m->tagset[m->seltags] & 1 << i ? SchemeSel : SchemeNorm]);
+-		drw_text(drw, x, 0, w, bh, lrpad / 2, tags[i], urg & 1 << i);
+-		if (occ & 1 << i)
+-			drw_rect(drw, x + boxs, boxs, boxw, boxw,
+-				m == selmon && selmon->sel && selmon->sel->tags & 1 << i,
+-				urg & 1 << i);
++		tw = (int)drw_fontset_getwidth(drw, tags[i]);
++		lpad = (w - 2 - tw) / 2;
++		if (lpad < 0)
++			lpad = 0;
++		drw_setscheme(drw, scheme[sc]);
++		drw_text(drw, x, 2, w - 2, bh - 4, (unsigned)lpad, tags[i], 0);
++		if (sel) {
++			paint(x, 2, w - 2, 1, CLo);
++			paint(x, 2, 1, bh - 4, CLo);
++			paint(x, bh - 3, w - 2, 1, CHi);
++			paint(x + w - 3, 2, 1, bh - 4, CHi);
++		} else {
++			paint(x, 2, w - 2, 1, CHi);
++			paint(x, 2, 1, bh - 4, CHi);
++			paint(x, bh - 3, w - 2, 1, CLo);
++			paint(x + w - 3, 2, 1, bh - 4, CLo);
++		}
++		if (isocc && !sel)
++			paint(x + 4, bh - 6, w - 10, 2, CGreen);
+ 		x += w;
+ 	}
+-	w = TEXTW(m->ltsymbol);
+-	drw_setscheme(drw, scheme[SchemeNorm]);
+-	x = drw_text(drw, x, 0, w, bh, lrpad / 2, m->ltsymbol, 0);
+ 
+-	if ((w = m->ww - tw - x) > bh) {
++	/* layout symbol button */
++	w = TEXTW(m->ltsymbol);
++	tw = (int)drw_fontset_getwidth(drw, m->ltsymbol);
++	lpad = (w - 2 - tw) / 2;
++	if (lpad < 0)
++		lpad = 0;
++	drw_setscheme(drw, scheme[BtnNorm]);
++	drw_text(drw, x, 2, w - 2, bh - 4, (unsigned)lpad, m->ltsymbol, 0);
++	paint(x, 2, w - 2, 1, CHi);
++	paint(x, 2, 1, bh - 4, CHi);
++	paint(x, bh - 3, w - 2, 1, CLo);
++	paint(x + w - 3, 2, 1, bh - 4, CLo);
++	x += w;
++
++	/* window title in a sunken field */
++	w = m->ww - sw - x - 4;
++	if (w > 20) {
++		paint(x + 2, 2, w, bh - 4, CBg1);
++		paint(x + 2, 2, w, 1, CLo);
++		paint(x + 2, 2, 1, bh - 4, CLo);
++		paint(x + 2, bh - 3, w, 1, CHi);
++		paint(x + w + 1, 2, 1, bh - 4, CHi);
+ 		if (m->sel) {
+-			drw_setscheme(drw, scheme[m == selmon ? SchemeSel : SchemeNorm]);
+-			drw_text(drw, x, 0, w, bh, lrpad / 2, m->sel->name, 0);
+-			if (m->sel->isfloating)
+-				drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
+-		} else {
+-			drw_setscheme(drw, scheme[SchemeNorm]);
+-			drw_rect(drw, x, 0, w, bh, 1, 1);
++			drw_setscheme(drw, scheme[m == selmon ? TitleFg : TitleDim]);
++			drw_text(drw, x + 3, 3, w - 2, bh - 6, lrpad / 2, m->sel->name, 0);
+ 		}
+ 	}
+ 	drw_map(drw, m->barwin, 0, 0, m->ww, bh);
+@@ -1711,7 +1874,7 @@
+ 	if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
+ 		die("no fonts could be loaded.");
+ 	lrpad = drw->fonts->h;
+-	bh = drw->fonts->h + 2;
++	bh = drw->fonts->h + 4;
+ 	updategeom();
+ 	/* init atoms */
+ 	utf8string = XInternAtom(dpy, "UTF8_STRING", False);
+--- a/config.h
++++ b/config.h
+@@ -1,21 +1,65 @@
+ /* See LICENSE file for copyright and license details. */
+ 
+ /* appearance */
+-static const unsigned int borderpx  = 1;        /* border pixel of windows */
++static const unsigned int borderpx  = 2;        /* border pixel of windows */
+ static const unsigned int snap      = 32;       /* snap pixel */
+ static const int showbar            = 1;        /* 0 means no bar */
+ static const int topbar             = 1;        /* 0 means bottom bar */
+-static const char *fonts[]          = { "Terminus:size=10" };
+-static const char dmenufont[]       = "Terminus:size=10";
+-static const char col_gray1[]       = "#222222";
+-static const char col_gray2[]       = "#444444";
+-static const char col_gray3[]       = "#bbbbbb";
+-static const char col_gray4[]       = "#eeeeee";
+-static const char col_cyan[]        = "#665500";
++static const char *fonts[]          = { "Terminus:pixelsize=14" };
++static const char dmenufont[]       = "Terminus:pixelsize=14";
++
++/* PC-98 / Motif chrome on the Monokai palette (matches ~/.Xresources) */
++static const char col_bg0[]   = "#181512";
++static const char col_bg1[]   = "#211e1a";
++static const char col_bg2[]   = "#2a2622";
++static const char col_bg3[]   = "#35302a";
++static const char col_hi[]    = "#5c5348";
++static const char col_lo[]    = "#0b0908";
++static const char col_fg[]    = "#f1ebeb";
++static const char col_dim[]   = "#acada1";
++static const char col_dim2[]  = "#76715e";
++static const char col_pink[]  = "#fa2772";
++static const char col_green[] = "#a7e22e";
++static const char col_yellow[]= "#e7db75";
++static const char col_blue[]  = "#66d9ee";
++static const char col_mag[]   = "#ae82ff";
++static const char col_cyan[]  = "#66efd5";
++static const char col_white[] = "#cfd0c2";
++
+ static const char *colors[][3]      = {
+ 	/*               fg         bg         border   */
+-	[SchemeNorm] = { col_gray3, col_gray1, col_gray2 },
+-	[SchemeSel]  = { col_gray4, col_cyan,  col_cyan  },
++	[SchemeNorm] = { col_dim,  col_bg2,   col_bg1  },
++	[SchemeSel]  = { col_fg,   col_yellow, col_yellow },
++	/* bar paints / plain colored text: fg = ink, bg = bar face */
++	[CBg0]       = { col_bg0,   col_bg2, col_bg2 },
++	[CBg1]       = { col_bg1,   col_bg2, col_bg2 },
++	[CBg2]       = { col_bg2,   col_bg2, col_bg2 },
++	[CBg3]       = { col_bg3,   col_bg2, col_bg2 },
++	[CHi]        = { col_hi,    col_bg2, col_bg2 },
++	[CLo]        = { col_lo,    col_bg2, col_bg2 },
++	[CFg]        = { col_fg,    col_bg2, col_bg2 },
++	[CDim]       = { col_dim,   col_bg2, col_bg2 },
++	[CDim2]      = { col_dim2,  col_bg2, col_bg2 },
++	[CPink]      = { col_pink,  col_bg2, col_bg2 },
++	[CGreen]     = { col_green, col_bg2, col_bg2 },
++	[CYellow]    = { col_yellow,col_bg2, col_bg2 },
++	[CBlue]      = { col_blue,  col_bg2, col_bg2 },
++	[CMag]       = { col_mag,   col_bg2, col_bg2 },
++	[CCyan]      = { col_cyan,  col_bg2, col_bg2 },
++	[CWhite]     = { col_white, col_bg2, col_bg2 },
++	/* button faces: text scheme whose bg IS the face */
++	[BtnNorm]    = { col_dim,   col_bg3, col_bg3 },
++	[BtnOcc]     = { col_fg,    col_bg3, col_bg3 },
++	[BtnSel]     = { col_bg0,   col_yellow, col_yellow },
++	[BtnUrg]     = { col_bg0,   col_pink,   col_pink },
++	[TitleFg]    = { col_fg,    col_bg1, col_bg1 },
++	[TitleDim]   = { col_dim,   col_bg1, col_bg1 },
++	/* status chips (inverted) */
++	[ChipYellow] = { col_bg0, col_yellow, col_yellow },
++	[ChipPink]   = { col_bg0, col_pink,   col_pink },
++	[ChipCyan]   = { col_bg0, col_cyan,   col_cyan },
++	[ChipGreen]  = { col_bg0, col_green,  col_green },
++	[ChipMag]    = { col_bg0, col_mag,    col_mag },
+ };
+ 
+ /* tagging */
+@@ -58,13 +102,15 @@
+ 
+ /* commands */
+ static char dmenumon[2] = "0"; /* component of dmenucmd, manipulated in spawn() */
+-static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_gray1, "-nf", col_gray3, "-sb", col_cyan, "-sf", col_gray4, NULL };
++static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_bg2, "-nf", col_fg, "-sb", col_yellow, "-sf", col_bg0, NULL };
+ static const char *termcmd[]  = { "urxvt", NULL };
++static const char *restartcmd[] = { "sh", "-c", "pkill -x omnirus; ~/.local/bin/omnirus >/dev/null 2>&1 &", NULL };
+ 
+ static const Key keys[] = {
+ 	/* modifier                     key        function        argument */
+ 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
+ 	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },
++	{ MODKEY|ShiftMask,             XK_r,      spawn,          {.v = restartcmd } },
+ 	{ MODKEY,                       XK_b,      togglebar,      {0} },
+ 	{ MODKEY,                       XK_j,      focusstack,     {.i = +1 } },
+ 	{ MODKEY,                       XK_k,      focusstack,     {.i = -1 } },
