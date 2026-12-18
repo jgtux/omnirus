@@ -1,0 +1,6 @@
+# omnirus news feeds — one per line: Name|URL
+# RSS 2.0 (<item>) and Atom (<entry>) both work. Max 8 feeds, up to 25 items each.
+HN|https://hnrss.org/frontpage
+Lobsters|https://lobste.rs/rss
+G1|https://g1.globo.com/rss/g1/
+BBC|https://feeds.bbci.co.uk/news/rss.xml

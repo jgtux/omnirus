@@ -1,0 +1,33 @@
+# omnirus configuration — key = value, lines starting with # are ignored.
+# Copy to ~/.config/omnirus/config (or point $OMNIRUS_CONFIG at it).
+
+# Weather location for wttr.in (city name, used in the URL)
+city = Campinas
+
+# RSS/Atom feeds file, one "Name|URL" per line
+feeds_file = ~/.config/omnirus/feeds
+
+# Source of the palette (terminal colors). The chrome tones are derived
+# from *.background. Set to an empty/nonexistent file to use built-in defaults.
+palette = ~/.Xresources
+
+# Latency probe target (non-blocking TCP connect, once per second)
+latency_host = 1.1.1.1
+latency_port = 443
+
+# Refresh intervals in seconds (minimum 30)
+weather_refresh = 900
+news_refresh = 300
+
+# NEWS panel scrolling
+news_scroll_step = 3     # rows per mouse-wheel tick
+news_autoscroll_sec = 0  # 0 = manual only; N = advance one row every N seconds
+
+# Click actions per panel (shell commands; set to an empty value to disable)
+cmd_cpu = urxvt -e htop
+cmd_mem = urxvt -e htop
+cmd_storage = xdg-open "$HOME/games"
+cmd_net = urxvt -e nmtui
+cmd_gpu = urxvt -e sh -c 'watch -n1 sensors'
+# cmd_weather defaults to: xdg-open 'https://wttr.in/<city>'
+# cmd_system is disabled (display-only) unless set here
