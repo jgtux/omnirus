@@ -89,6 +89,8 @@ lines starting with `#` ignored. All keys optional; see `examples/config`.
 | `news_refresh` | `300` | seconds between feed fetches (min 30) |
 | `news_scroll_step` | `3` | rows per wheel tick |
 | `news_autoscroll_sec` | `0` | auto-scroll interval in seconds, 0 = manual |
+| `news_hide_titles` | (empty) | comma-separated terms; drop items whose title contains any (case-insensitive) |
+| `news_hide_except` | (empty) | comma-separated terms; keep a would-be-hidden item if its title also matches one of these |
 | `cmd_cpu` `cmd_mem` `cmd_storage` `cmd_net` `cmd_gpu` `cmd_weather` `cmd_system` | per panel | shell command run on click (`cmd_weather` defaults to opening `wttr.in/<city>`; empty value disables) |
 
 ### Feeds format

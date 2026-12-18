@@ -68,6 +68,10 @@ static struct {
 	int lat_port;
 	int weather_refresh, news_refresh;
 	int news_scroll_step, news_autoscroll;
+	char hide[8][64];      /* drop items whose title contains any of these */
+	int nhide;
+	char hide_ex[8][64];   /* ... unless the title also contains one of these */
+	int nhide_ex;
 	char cmd[7][256];   /* cpu, mem, storage, net, gpu, weather, system */
 } cfg;
 static struct sockaddr_in lat_addr;
@@ -84,6 +88,8 @@ static void cfg_defaults(void)
 	cfg.news_refresh = 300;
 	cfg.news_scroll_step = 3;
 	cfg.news_autoscroll = 0;
+	cfg.nhide = 0;
+	cfg.nhide_ex = 0;
 	snprintf(cfg.cmd[0], sizeof cfg.cmd[0], "urxvt -e htop");
 	snprintf(cfg.cmd[1], sizeof cfg.cmd[1], "urxvt -e htop");
 	snprintf(cfg.cmd[2], sizeof cfg.cmd[2], "xdg-open \"$HOME/games\"");
@@ -110,6 +116,19 @@ static char *trimws(char *s)
 	while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\n' || e[-1] == '\r'))
 		*--e = 0;
 	return s;
+}
+
+static void parse_list(char *val, char dst[][64], int max, int *count)
+{
+	*count = 0;
+	char *tok = val;
+	while (tok && *tok && *count < max) {
+		char *comma = strchr(tok, ',');
+		if (comma) *comma = 0;
+		char *t = trimws(tok);
+		if (*t) snprintf(dst[(*count)++], 64, "%s", t);
+		tok = comma ? comma + 1 : NULL;
+	}
 }
 
 /*
@@ -149,6 +168,8 @@ static void config_init(void)
 			else if (!strcmp(key, "news_refresh")) cfg.news_refresh = atoi(val);
 			else if (!strcmp(key, "news_scroll_step")) cfg.news_scroll_step = atoi(val);
 			else if (!strcmp(key, "news_autoscroll_sec")) cfg.news_autoscroll = atoi(val);
+			else if (!strcmp(key, "news_hide_titles")) parse_list(val, cfg.hide, 8, &cfg.nhide);
+			else if (!strcmp(key, "news_hide_except")) parse_list(val, cfg.hide_ex, 8, &cfg.nhide_ex);
 			else if (!strcmp(key, "cmd_cpu")) snprintf(cfg.cmd[0], sizeof cfg.cmd[0], "%s", val);
 			else if (!strcmp(key, "cmd_mem")) snprintf(cfg.cmd[1], sizeof cfg.cmd[1], "%s", val);
 			else if (!strcmp(key, "cmd_storage")) snprintf(cfg.cmd[2], sizeof cfg.cmd[2], "%s", val);
@@ -1484,6 +1505,18 @@ static void clean_title(const char *in, size_t len, char *out, size_t n)
 	out[o] = 0;
 }
 
+/* drop an item when its title matches a hidden term and no exception term */
+static int news_hidden(const char *title)
+{
+	int hit = 0;
+	for (int i = 0; i < cfg.nhide; i++)
+		if (strcasestr(title, cfg.hide[i])) { hit = 1; break; }
+	if (!hit) return 0;
+	for (int i = 0; i < cfg.nhide_ex; i++)
+		if (strcasestr(title, cfg.hide_ex[i])) return 0;
+	return 1;
+}
+
 static void news_parse_feed(int fi, int maxitems)
 {
 	char path[64], title[256];
@@ -1517,7 +1550,7 @@ static void news_parse_feed(int fi, int maxitems)
 			const char *te = strstr(t, "</title>");
 			if (gt && te && gt < te && te < end) {
 				clean_title(gt + 1, (size_t)(te - gt - 1), title, sizeof title);
-				if (title[0]) {
+				if (title[0] && !news_hidden(title)) {
 					/* extract item link (RSS <link>URL</link> or Atom <link href="URL">) */
 					char link[256] = "";
 					const char *l = memmem(it, (size_t)(end - it), "<link", 5);
