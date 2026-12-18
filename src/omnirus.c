@@ -1699,9 +1699,9 @@ static void draw_header(void)
 	bevel_raise(x + 4, y + 6, 20, 20);
 	fill(x + 8, y + 12, 12, 3, C_FGD);
 
-	text(fB, x + 32, y + 23, "PC-98 SYSTEM MONITOR", C_YELLOW);
+	text(fB, x + 32, y + 23, "OMNIRUS SYSTEM MONITOR", C_YELLOW);
 
-	int mx = x + 32 + tw(fB, "PC-98 SYSTEM MONITOR") + 24;
+	int mx = x + 32 + tw(fB, "OMNIRUS SYSTEM MONITOR") + 24;
 	text(fN, mx, y + 23, "[SYSTEM]", C_FGD2);
 	mx += tw(fN, "[SYSTEM]") + 12;
 	text(fN, mx, y + 23, "[VIEW]", C_FGD2);
@@ -2287,7 +2287,7 @@ static void draw_system(int x, int y, int w, int h)
 	Rect c = box(x, y, w, h, "SYSTEM", C_YELLOW);
 	int scale = 4;
 	pixel_logo(c.x, c.y + 2, scale, C_YELLOW);
-	text(fS, c.x, c.y + 2 + 7 * scale + 14, "PC-98 MONITOR", C_CYAN);
+	text(fS, c.x, c.y + 2 + 7 * scale + 14, "OMNIRUS MONITOR", C_CYAN);
 
 	char up[32];
 	{
