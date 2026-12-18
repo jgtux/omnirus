@@ -1,4 +1,4 @@
-/* omnirus.c — live PC-98 / Motif desktop charts for dwm + picom.
+/* omnirus.c: live PC-98 / Motif desktop charts for dwm + picom.
  *
  * Copyright (C) 2026 Joao G. <joaovitorgdd@gmail.com>
  *
@@ -2121,7 +2121,7 @@ static void draw_music(int x, int y, int w, int h)
 		}
 		clip_reset();
 	} else {
-		text(fB, c.x, c.y + 42, "—", C_FGD2);
+		text(fB, c.x, c.y + 42, "-", C_FGD2);
 	}
 
 	/* artist */

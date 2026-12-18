@@ -1,4 +1,4 @@
-# omnirus — PC-98/Motif live desktop charts for dwm
+# omnirus: PC-98/Motif live desktop charts for dwm
 CC ?= cc
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra
 XFLAGS := $(shell pkg-config --cflags x11 xft xrender)

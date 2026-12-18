@@ -1,7 +1,7 @@
 # omnirus
 
 A PC-98 / Motif live desktop chart wall for **dwm + picom**, driven by one
-small X11 daemon written in C (Xlib + Xft + Xrender — no extra packages).
+small X11 daemon written in C (Xlib + Xft + Xrender; no extra packages).
 
 `omnirus` maps a full-screen override-redirect window underneath all clients
 and paints framed chart panels with halftone fills, bevels and a 7-segment-free
@@ -41,7 +41,7 @@ a hand cursor.
 | NETWORK | `cmd_net` (default `urxvt -e nmtui`) |
 | GPU | `cmd_gpu` (default `urxvt -e sh -c 'watch -n1 sensors'`) |
 | WEATHER | `cmd_weather` (default opens `wttr.in/<city>`) |
-| SYSTEM | `cmd_system` (unset → display only) |
+| SYSTEM | `cmd_system` (unset: display only) |
 | MUSIC title / play | MPRIS `PlayPause`; `|<` / `>|` prev/next; progress bar seeks |
 | NEWS wheel up/down | scroll the feed by `news_scroll_step` rows |
 | NEWS row | open the item link with `xdg-open` |
@@ -57,7 +57,7 @@ make
 make install          # -> ~/.local/bin/omnirus
 ```
 
-dwm bar (optional but recommended): see `dwm/README.md` — apply
+dwm bar (optional but recommended): see `dwm/README.md`: apply
 `dwm/omnirus-bar.patch` to your dwm 6.8 tree and rebuild.
 
 Session wiring used by the author:
@@ -140,4 +140,4 @@ LICENSE                AGPL-3.0
 
 ## License
 
-AGPL-3.0-or-later — see [LICENSE](LICENSE).
+AGPL-3.0-or-later. See [LICENSE](LICENSE).

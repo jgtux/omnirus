@@ -1,4 +1,4 @@
-# omnirus configuration — key = value, lines starting with # are ignored.
+# omnirus configuration: key = value, lines starting with # are ignored.
 # Copy to ~/.config/omnirus/config (or point $OMNIRUS_CONFIG at it).
 
 # Weather location for wttr.in (city name, used in the URL)
